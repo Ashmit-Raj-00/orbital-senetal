@@ -716,7 +716,12 @@
   color: var(--text-dim);
 }
 
-.intel-msg {}
+.intel-msg {
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--text-main);
+  word-break: break-word;
+}
 
 /* ── Archive Table ────────────────────── */
 .archive-table {
