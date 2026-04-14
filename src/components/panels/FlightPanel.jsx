@@ -1,113 +1,123 @@
 import React, { useState } from 'react';
-import { Plane, ChevronRight, Lock } from 'lucide-react';
+import { Plane, ChevronRight, Lock, RefreshCw } from 'lucide-react';
 import { useDash } from '../../context/DashboardContext';
-import { FLIGHTS } from '../../data/mockData';
 
 export default function FlightPanel() {
-  const { selectedFlight, setSelectedFlight, flyTo } = useDash();
+  const { liveFlights, selectedFlight, setSelectedFlight, flyTo, dataStatus } = useDash();
   const [tab, setTab] = useState('LIST');
+  const [search, setSearch] = useState('');
 
-  const sel = selectedFlight || FLIGHTS[0];
+  const src = dataStatus?.opensky;
+  const flights = search
+    ? liveFlights.filter(f => f.callsign.toUpperCase().includes(search.toUpperCase()) || f.country?.toLowerCase().includes(search.toLowerCase()))
+    : liveFlights;
 
-  const handleSelect = (f) => {
-    setSelectedFlight(f);
-    flyTo(f.lat, f.lng, 1.1);
-    setTab('DETAIL');
-  };
+  const sel = selectedFlight || liveFlights[0];
 
   return (
     <div className="panel animate-fadein" style={{ width: '100%' }}>
       <div className="panel-hdr">
         <Plane size={13} style={{ color: 'var(--accent-cyan)' }} />
-        FLIGHT TRACKING
-        <div className="hdr-badge cyan" style={{ color: 'var(--accent-cyan)', border: '1px solid var(--accent-cyan)', padding: '1px 6px', fontSize: 9, fontFamily: 'var(--font-mono)', marginLeft: 'auto' }}>
-          {FLIGHTS.length} ACTIVE
-        </div>
+        LIVE FLIGHT TRACKING
+        <span style={{ marginLeft: 'auto', fontFamily: 'var(--font-mono)', fontSize: 9, color: src?.status === 'LIVE' ? 'var(--accent-green)' : 'var(--accent-amber)' }}>
+          {src?.count || '—'} AC
+        </span>
       </div>
 
-      {/* Tabs */}
-      <div className="tab-bar" style={{ marginBottom: 10 }}>
+      <div className="tab-bar">
         {['LIST', 'DETAIL', 'SECTOR'].map(t => (
           <div key={t} className={`tab-item ${tab === t ? 'active' : ''}`} onClick={() => setTab(t)}>{t}</div>
         ))}
       </div>
 
       {tab === 'LIST' && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 0 }}>
-          {FLIGHTS.map(f => (
-            <div key={f.id} className={`flight-card ${selectedFlight?.id === f.id ? 'selected' : ''}`} onClick={() => handleSelect(f)}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <div className="flight-id">{f.id}</div>
-                <div className="tag green">{f.status}</div>
-              </div>
-              <div className="flight-route">
-                <span className="iata" style={{ fontSize: 14 }}>{f.from}</span>
-                <ChevronRight size={12} style={{ color: 'var(--text-dim)' }} />
-                <span className="iata" style={{ fontSize: 14 }}>{f.to}</span>
-                <span style={{ fontSize: 10, color: 'var(--text-dim)', fontFamily: 'var(--font-mono)', marginLeft: 'auto' }}>{f.alt.toLocaleString()} FT</span>
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
-
-      {tab === 'DETAIL' && (
-        <div className="animate-fadein">
-          {/* Route */}
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
-            <div>
-              <div style={{ fontFamily: 'var(--font-mono)', fontSize: 24, color: 'white' }}>{sel.from}</div>
-              <div style={{ fontSize: 10, color: 'var(--text-dim)', fontFamily: 'var(--font-mono)' }}>{sel.fromCity}</div>
-            </div>
-            <div style={{ textAlign: 'center' }}>
-              <Plane size={16} style={{ color: 'var(--accent-cyan)' }} />
-              <div style={{ fontFamily: 'var(--font-mono)', fontSize: 9, color: 'var(--text-dim)', marginTop: 2 }}>EN-ROUTE</div>
-            </div>
-            <div style={{ textAlign: 'right' }}>
-              <div style={{ fontFamily: 'var(--font-mono)', fontSize: 24, color: 'white' }}>{sel.to}</div>
-              <div style={{ fontSize: 10, color: 'var(--text-dim)', fontFamily: 'var(--font-mono)' }}>{sel.toCity}</div>
-            </div>
-          </div>
-
-          {/* Metrics grid */}
-          <div className="flight-meta" style={{ marginBottom: 12 }}>
-            {[
-              { lbl: 'ALTITUDE', val: `${sel.alt.toLocaleString()} FT` },
-              { lbl: 'GROUND SPD', val: `${sel.spd} KTS` },
-              { lbl: 'SQUAWK', val: sel.squawk, cyan: true },
-              { lbl: 'VERT RATE', val: `${sel.vr} FPM` },
-              { lbl: 'HEADING', val: `${sel.heading}°` },
-              { lbl: 'TYPE', val: sel.type.split(' ')[0] },
-            ].map(m => (
-              <div key={m.lbl} className="flight-meta-item">
-                <div className="lbl">{m.lbl}</div>
-                <div className={`val ${m.cyan ? 'cyan' : ''}`} style={{ color: m.cyan ? 'var(--accent-cyan)' : 'white', fontFamily: 'var(--font-mono)', fontSize: 13 }}>{m.val}</div>
+        <>
+          <input
+            value={search} onChange={e => setSearch(e.target.value)}
+            placeholder="SEARCH CALLSIGN / COUNTRY..."
+            style={{ width: '100%', padding: '5px 8px', marginBottom: 8, background: 'rgba(0,229,255,0.04)', border: '1px solid rgba(0,229,255,0.12)', color: 'var(--text-main)', fontSize: 10, fontFamily: 'var(--font-mono)', outline: 'none', borderRadius: 2 }}
+          />
+          <div style={{ maxHeight: 220, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 0 }}>
+            {flights.slice(0, 40).map(f => (
+              <div
+                key={f.icao24}
+                className={`flight-card ${selectedFlight?.icao24 === f.icao24 ? 'selected' : ''}`}
+                onClick={() => { setSelectedFlight(f); flyTo(f.lat, f.lng, 0.6); setTab('DETAIL'); }}
+                style={{ marginBottom: 4 }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <div className="flight-id" style={{ fontSize: 13 }}>{f.callsign}</div>
+                  <div className="tag cyan">{f.country?.slice(0,8)}</div>
+                </div>
+                <div style={{ display: 'flex', gap: 12, marginTop: 3, fontFamily: 'var(--font-mono)', fontSize: 9, color: 'var(--text-dim)' }}>
+                  <span>{f.altitude.toLocaleString()} FT</span>
+                  <span>{f.velocity} KTS</span>
+                  <span>HDG {f.heading}°</span>
+                </div>
               </div>
             ))}
+            {flights.length === 0 && (
+              <div style={{ textAlign: 'center', padding: '20px 0', color: 'var(--text-dim)', fontFamily: 'var(--font-mono)', fontSize: 11 }}>
+                <RefreshCw size={16} style={{ display: 'block', margin: '0 auto 8px', animation: 'spin 1s linear infinite' }} />
+                SYNCING OPENSKY FEED…
+              </div>
+            )}
           </div>
+        </>
+      )}
 
-          {/* Vessel */}
-          <div style={{ background: 'rgba(0,229,255,0.04)', border: '1px solid rgba(0,229,255,0.12)', padding: 10, marginBottom: 10 }}>
-            <div style={{ fontSize: 9, color: 'var(--text-dim)', fontFamily: 'var(--font-mono)', marginBottom: 4, letterSpacing: '0.1em' }}>VESSEL IDENT</div>
-            <div style={{ fontFamily: 'var(--font-mono)', fontSize: 13, color: 'white' }}>{sel.type}</div>
-            <div style={{ fontSize: 10, color: 'var(--text-dim)', fontFamily: 'var(--font-mono)' }}>REG: {sel.reg}</div>
-          </div>
-
-          <button className="btn btn-solid-green" style={{ width: '100%', justifyContent: 'center' }} onClick={() => flyTo(sel.lat, sel.lng, 0.8)}>
-            <Lock size={12} /> INITIATE TRACKING LOCK
+      {tab === 'DETAIL' && sel && (
+        <div className="animate-fadein">
+          <div style={{ fontFamily: 'var(--font-mono)', fontSize: 18, color: 'var(--accent-cyan)', marginBottom: 10 }}>{sel.callsign}</div>
+          <div style={{ fontSize: 9, color: 'var(--text-dim)', fontFamily: 'var(--font-mono)', marginBottom: 12 }}>ICAO24: {sel.icao24} · {sel.country}</div>
+          {[
+            { lbl: 'ALTITUDE',    val: `${sel.altitude?.toLocaleString()} FT` },
+            { lbl: 'GROUND SPD',  val: `${sel.velocity} KTS` },
+            { lbl: 'HEADING',     val: `${sel.heading}°` },
+            { lbl: 'VERT RATE',   val: `${sel.vertRate > 0 ? '+' : ''}${sel.vertRate} FPM` },
+            { lbl: 'SQUAWK',      val: sel.squawk, cyan: true },
+            { lbl: 'POSITION',    val: `${sel.lat?.toFixed(3)}°, ${sel.lng?.toFixed(3)}°` },
+          ].map(m => (
+            <div key={m.lbl} className="stat-row">
+              <span className="lbl">{m.lbl}</span>
+              <span className={`val ${m.cyan ? 'cyan' : ''}`}>{m.val}</span>
+            </div>
+          ))}
+          <div style={{ height: 1, background: 'rgba(0,229,255,0.08)', margin: '10px 0' }} />
+          <button className="btn btn-solid-green" style={{ width: '100%', justifyContent: 'center' }} onClick={() => flyTo(sel.lat, sel.lng, 0.4)}>
+            <Lock size={11} /> LOCK TRACKING
           </button>
         </div>
       )}
 
       {tab === 'SECTOR' && (
         <div className="animate-fadein">
-          <div className="stat-row"><span className="lbl">ACTIVE CRAFT</span><span className="val cyan">{FLIGHTS.length}</span></div>
-          <div className="stat-row"><span className="lbl">CONFLICT ALERTS</span><span className="val red">03</span></div>
-          <div className="stat-row"><span className="lbl">SYS INTEGRITY</span><span className="val green">99.4%</span></div>
-          <div className="stat-row"><span className="lbl">SAT SYNC</span><span className="val green">SYNC_OK</span></div>
+          {[
+            { lbl: 'TOTAL AIRCRAFT', val: liveFlights.length, cls: 'cyan' },
+            { lbl: 'AIRBORNE',       val: liveFlights.filter(f => f.altitude > 1000).length, cls: 'cyan' },
+            { lbl: 'OPENSKY STATUS', val: src?.status || '—', cls: src?.status === 'LIVE' ? 'green' : 'amber' },
+            { lbl: 'LAST SYNC',      val: 'LIVE ∙ 15s',       cls: 'green' },
+          ].map(r => (
+            <div key={r.lbl} className="stat-row">
+              <span className="lbl">{r.lbl}</span>
+              <span className={`val ${r.cls}`}>{r.val}</span>
+            </div>
+          ))}
           <div style={{ height: 1, background: 'rgba(0,229,255,0.08)', margin: '10px 0' }} />
-          <div style={{ fontSize: 9, color: 'var(--text-dim)', fontFamily: 'var(--font-mono)', marginBottom: 8, letterSpacing: '0.08em' }}>SECTOR INTEGRITY</div>
-          <div className="bar-wrap"><div className="bar-fill green" style={{ width: '99%' }} /></div>
+          <div style={{ fontSize: 9, color: 'var(--text-dim)', fontFamily: 'var(--font-mono)', marginBottom: 6 }}>TOP COUNTRIES</div>
+          {(() => {
+            const counts = liveFlights.reduce((acc, f) => { acc[f.country] = (acc[f.country] || 0) + 1; return acc; }, {});
+            const maxCount = Math.max(...Object.values(counts), 1);
+            return Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([c, n]) => (
+              <div key={c} style={{ marginBottom: 6 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontFamily: 'var(--font-mono)', fontSize: 10, marginBottom: 3 }}>
+                  <span style={{ color: 'var(--text-dim)' }}>{c}</span>
+                  <span style={{ color: 'var(--accent-cyan)' }}>{n}</span>
+                </div>
+                <div className="bar-wrap"><div className="bar-fill cyan" style={{ width: `${Math.min(100, (n / maxCount) * 100)}%` }} /></div>
+              </div>
+            ));
+          })()}
         </div>
       )}
     </div>

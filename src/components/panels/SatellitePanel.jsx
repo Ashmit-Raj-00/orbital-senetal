@@ -1,111 +1,106 @@
 import React, { useState } from 'react';
-import { Satellite, ZapOff, CheckCircle, AlertTriangle } from 'lucide-react';
+import { Satellite, CheckCircle } from 'lucide-react';
 import { useDash } from '../../context/DashboardContext';
-import { SATELLITES, CONSTELLATIONS } from '../../data/mockData';
-
-function statusIcon(s) {
-  if (s === 'OPERATIONAL') return <CheckCircle size={11} style={{ color: 'var(--accent-green)', flexShrink: 0 }} />;
-  if (s === 'CREWED')      return <CheckCircle size={11} style={{ color: 'var(--accent-cyan)',  flexShrink: 0 }} />;
-  return <AlertTriangle size={11} style={{ color: 'var(--accent-amber)', flexShrink: 0 }} />;
-}
 
 export default function SatellitePanel() {
-  const { selectedSat, setSelectedSat, flyTo, toggles, toggleLayer } = useDash();
-  const [tab, setTab] = useState('CONSTELLATION');
+  const { liveStations, liveStarlink, liveMilitary, liveISS, selectedSat, setSelectedSat, flyTo, dataStatus } = useDash();
+  const [tab, setTab] = useState('STATIONS');
 
-  const sel = selectedSat || SATELLITES[0];
+  const allSats = [...liveStations, ...liveStarlink.slice(0, 20), ...liveMilitary.slice(0, 10)];
+  const src = dataStatus?.celestrak;
+
+  const handleSelect = (s) => {
+    setSelectedSat(s);
+    flyTo(s.lat, s.lng, 0.5);
+  };
 
   return (
     <div className="panel animate-fadein" style={{ width: '100%' }}>
       <div className="panel-hdr">
         <Satellite size={13} style={{ color: 'var(--accent-green)' }} />
         ORBITAL SURVEILLANCE
-        <div style={{ marginLeft: 'auto', display: 'flex', gap: 6, alignItems: 'center' }}>
-          <span style={{ fontFamily: 'var(--font-mono)', fontSize: 9, color: 'var(--text-dim)' }}>UPLINK</span>
-          <span style={{ fontFamily: 'var(--font-mono)', fontSize: 10, color: 'var(--accent-green)' }}>93.2%</span>
-        </div>
+        <span style={{ marginLeft: 'auto', fontFamily: 'var(--font-mono)', fontSize: 9, color: src?.status === 'LIVE' ? 'var(--accent-green)' : 'var(--accent-amber)' }}>
+          {src?.count || '—'} SATS
+        </span>
       </div>
 
       <div className="tab-bar">
-        {['CONSTELLATION', 'TELEMETRY', 'TRACKS'].map(t => (
+        {['STATIONS', 'STARLINK', 'MILITARY', 'ISS LIVE'].map(t => (
           <div key={t} className={`tab-item ${tab === t ? 'active' : ''}`} onClick={() => setTab(t)}>{t}</div>
         ))}
       </div>
 
-      {tab === 'CONSTELLATION' && (
-        <div className="animate-fadein">
-          <div className="stat-row"><span className="lbl">TOTAL TRACKED</span><span className="val cyan">2,481</span></div>
-          <div className="stat-row"><span className="lbl">UPLINK STABILITY</span><span className="val green">93.2%</span></div>
-          <div style={{ height: 1, background: 'rgba(0,229,255,0.08)', margin: '10px 0' }} />
-          {CONSTELLATIONS.map(c => (
-            <div key={c.name} className="sat-row" onClick={() => toggleLayer('sats')}>
-              <div className="sat-name" style={{ color: c.color }}>{c.name}</div>
-              <div className="sat-count" style={{ color: c.color === '#00ff66' ? 'var(--accent-green)' : 'var(--text-mid)' }}>{c.count.toLocaleString()} ACTIVE</div>
-            </div>
-          ))}
-        </div>
-      )}
-
-      {tab === 'TELEMETRY' && (
-        <div className="animate-fadein">
-          {/* Sat selector */}
-          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 10 }}>
-            {SATELLITES.map(s => (
-              <button key={s.id}
-                className={`btn ${selectedSat?.id === s.id ? 'btn-green' : 'btn-cyan'}`}
-                style={{ padding: '3px 8px', fontSize: 9 }}
-                onClick={() => { setSelectedSat(s); flyTo(s.lat, s.lng, 1.2); }}
-              >
-                {s.id}
-              </button>
-            ))}
-          </div>
-
-          {/* Selected sat detail */}
-          <div style={{ background: 'rgba(0,255,102,0.04)', border: '1px solid rgba(0,255,102,0.15)', padding: 10, marginBottom: 10 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
-              <Satellite size={16} style={{ color: 'var(--accent-green)' }} />
+      {tab === 'STATIONS' && (
+        <div style={{ maxHeight: 240, overflowY: 'auto' }}>
+          {liveStations.length === 0 && <div style={{ color: 'var(--text-dim)', fontFamily: 'var(--font-mono)', fontSize: 10, padding: '12px 0', textAlign: 'center' }}>SYNCING CELESTRAK…</div>}
+          {liveStations.map((s, i) => (
+            <div key={i} className="sat-row" onClick={() => handleSelect(s)}>
               <div>
-                <div style={{ fontFamily: 'var(--font-mono)', fontSize: 14, color: 'var(--accent-green)' }}>{sel.id}</div>
-                <div style={{ fontFamily: 'var(--font-mono)', fontSize: 9, color: 'var(--text-dim)' }}>ORBIT: {sel.orbit} | INC: {sel.inc}</div>
+                <div className="sat-name">{s.name}</div>
+                <div style={{ fontFamily: 'var(--font-mono)', fontSize: 8, color: 'var(--text-dim)' }}>ALT: {s.alt?.toFixed(0)} km</div>
               </div>
-              {statusIcon(sel.status)}
+              <span style={{ fontFamily: 'var(--font-mono)', fontSize: 9, color: 'var(--accent-green)' }}>{s.vel} km/s</span>
             </div>
-            {[
-              { lbl: 'ALTITUDE', val: `${sel.alt} KM` },
-              { lbl: 'VELOCITY', val: `${sel.vel} KM/S` },
-              { lbl: 'UPLINK', val: `${sel.uplink}%`, green: true },
-              { lbl: 'STATUS', val: sel.status, green: true },
-            ].map(m => (
-              <div key={m.lbl} className="stat-row">
-                <span className="lbl">{m.lbl}</span>
-                <span className={`val ${m.green ? 'green' : ''}`}>{m.val}</span>
-              </div>
-            ))}
-          </div>
-
-          <button className="btn btn-cyan" style={{ width: '100%', justifyContent: 'center' }} onClick={() => flyTo(sel.lat, sel.lng, 0.9)}>
-            INITIATE INTERCEPT DATA
-          </button>
+          ))}
         </div>
       )}
 
-      {tab === 'TRACKS' && (
-        <div className="animate-fadein">
-          {[
-            { region: 'NORTH AMERICA', pct: 42 },
-            { region: 'EURASIA', pct: 89 },
-            { region: 'MIDDLE EAST', pct: 71 },
-            { region: 'PACIFIC', pct: 55 },
-          ].map(r => (
-            <div key={r.region} style={{ marginBottom: 12 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontFamily: 'var(--font-mono)', fontSize: 10, marginBottom: 4 }}>
-                <span style={{ color: 'var(--text-dim)' }}>{r.region}</span>
-                <span style={{ color: 'var(--accent-green)' }}>{r.pct}% COVERAGE</span>
+      {tab === 'STARLINK' && (
+        <div>
+          <div className="stat-row"><span className="lbl">TRACKED</span><span className="val green">{liveStarlink.length}</span></div>
+          <div style={{ maxHeight: 200, overflowY: 'auto', marginTop: 8 }}>
+            {liveStarlink.slice(0, 30).map((s, i) => (
+              <div key={i} className="sat-row" onClick={() => handleSelect(s)}>
+                <div className="sat-name" style={{ fontSize: 10, color: '#00cc88' }}>{s.name}</div>
+                <span style={{ fontFamily: 'var(--font-mono)', fontSize: 9, color: 'var(--text-dim)' }}>{s.alt?.toFixed(0)} km</span>
               </div>
-              <div className="bar-wrap"><div className="bar-fill green" style={{ width: `${r.pct}%` }} /></div>
-            </div>
-          ))}
+            ))}
+          </div>
+        </div>
+      )}
+
+      {tab === 'MILITARY' && (
+        <div>
+          <div className="stat-row"><span className="lbl">CLASSIFIED OBJECTS</span><span className="val amber">{liveMilitary.length}</span></div>
+          <div style={{ maxHeight: 200, overflowY: 'auto', marginTop: 8 }}>
+            {liveMilitary.slice(0, 20).map((s, i) => (
+              <div key={i} className="sat-row" onClick={() => handleSelect(s)}>
+                <div className="sat-name" style={{ fontSize: 10, color: '#ff6600' }}>{s.name}</div>
+                <span style={{ fontFamily: 'var(--font-mono)', fontSize: 9, color: 'var(--text-dim)' }}>{s.alt?.toFixed(0)} km</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {tab === 'ISS LIVE' && (
+        <div className="animate-fadein">
+          {liveISS ? (
+            <>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12 }}>
+                <CheckCircle size={14} style={{ color: 'var(--accent-green)' }} />
+                <div style={{ fontFamily: 'var(--font-mono)', fontSize: 13, color: '#ffdd00' }}>ISS (ZARYA)</div>
+                <span className="tag green" style={{ marginLeft: 'auto' }}>LIVE</span>
+              </div>
+              {[
+                { lbl: 'LATITUDE',   val: `${liveISS.lat?.toFixed(4)}°` },
+                { lbl: 'LONGITUDE',  val: `${liveISS.lng?.toFixed(4)}°` },
+                { lbl: 'ALTITUDE',   val: `${liveISS.alt?.toFixed(1)} km` },
+                { lbl: 'VELOCITY',   val: `${liveISS.vel} km/s` },
+                { lbl: 'VISIBILITY', val: liveISS.visibility || '—' },
+              ].map(m => (
+                <div key={m.lbl} className="stat-row">
+                  <span className="lbl">{m.lbl}</span>
+                  <span className="val">{m.val}</span>
+                </div>
+              ))}
+              <button className="btn btn-cyan" style={{ width: '100%', justifyContent: 'center', marginTop: 10 }} onClick={() => flyTo(liveISS.lat, liveISS.lng, 0.5)}>
+                FLY TO ISS
+              </button>
+            </>
+          ) : (
+            <div style={{ color: 'var(--text-dim)', fontFamily: 'var(--font-mono)', fontSize: 10, textAlign: 'center', padding: '20px 0' }}>ACQUIRING ISS SIGNAL…</div>
+          )}
         </div>
       )}
     </div>
